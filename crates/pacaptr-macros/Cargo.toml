@@ -4,7 +4,6 @@ version.workspace = true
 license.workspace = true
 edition.workspace = true
 
-homepage = "https://github.com/rami3l/pacaptr/tree/master/crates/pacaptr-macros"
 repository = "https://github.com/rami3l/pacaptr/tree/master/crates/pacaptr-macros"
 description = "Implementation of several macros used in pacaptr."
 
