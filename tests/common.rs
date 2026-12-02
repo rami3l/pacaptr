@@ -23,9 +23,9 @@ enum Input<'i> {
 
 /// Returns the platform specific prefix of calling a command encoded as string.
 const fn cmd_prefix() -> (&'static str, &'static [&'static str]) {
-    match () {
-        () if cfg!(windows) => ("powershell", &["-Command"]),
-        () => ("sh", &["-c"]),
+    cfg_select! {
+        windows => ("powershell", &["-Command"]),
+        _ => ("sh", &["-c"]),
     }
 }
 

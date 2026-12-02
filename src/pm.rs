@@ -127,18 +127,18 @@ fn detect_pm_str() -> &'static str {
             || env::var("TERMUX_MAIN_PACKAGE_FORMAT").as_deref() == Ok("debian")
     }
 
-    let pairs: &[(&str, &str)] = match () {
-        () if cfg!(windows) => &[("scoop", ""), ("choco", ""), ("winget", "")],
+    let pairs = cfg_select! {
+        windows => &[("scoop", ""), ("choco", ""), ("winget", "")],
 
-        () if cfg!(target_os = "macos") => &[
+        target_os = "macos" => &[
             ("brew", "/usr/local/bin/brew"),
             ("port", "/opt/local/bin/port"),
             ("apt", "/opt/procursus/bin/apt"),
         ],
 
-        () if cfg!(target_os = "ios") => &[("apt", "/usr/bin/apt")],
+        target_os = "ios" => &[("apt", "/usr/bin/apt")],
 
-        () if cfg!(target_os = "linux") => &[
+        target_os = "linux" => &[
             ("apk", "/sbin/apk"),
             ("apt", "/usr/bin/apt"),
             ("dnf", "/usr/bin/dnf"),
@@ -147,7 +147,7 @@ fn detect_pm_str() -> &'static str {
             ("zypper", "/usr/bin/zypper"),
         ],
 
-        () => &[],
+        _ => &[],
     };
 
     pairs
