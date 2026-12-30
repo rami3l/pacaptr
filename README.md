@@ -17,9 +17,11 @@
 [![Private APIs](https://img.shields.io/badge/docs-private--apis-lightgrey?style=flat-square)](https://rami3l.github.io/pacaptr)
 [![License](https://img.shields.io/github/license/rami3l/pacaptr?style=flat-square)](LICENSE)
 
-`pac·apt·r`, or the _PACman AdaPTeR_, is a wrapper for many package managers that allows you to use pacman commands with them.
+`pac·apt·r`, or the _PACman AdaPTeR_, is a wrapper for many package managers
+that allows you to use pacman commands with them.
 
-Just set `pacman` as the alias of `pacaptr` on your non-Arch OS, and then you can run `pacman -Syu` wherever you like!
+Just set `pacman` as the alias of `pacaptr` on your non-Arch OS, and then you
+can run `pacman -Syu` wherever you like!
 
 ```smalltalk
 > pacaptr -S neofetch
@@ -44,13 +46,18 @@ Just set `pacman` as the alias of `pacaptr` on your non-Arch OS, and then you ca
 
 ## Why `pacaptr`?
 
-Coming from `Arch Linux` to `macOS`, I really like the idea of having an automated version of [Pacman Rosetta] for making common package managing tasks less of a travail thanks to the concise `pacman` syntax.
+Coming from `Arch Linux` to `macOS`, I really like the idea of having an
+automated version of [Pacman Rosetta] for making common package managing tasks
+less of a travail thanks to the concise `pacman` syntax.
 
-That's why I decided to take inspiration from the existing `sh`-based [icy/pacapt] to make a new CLI tool in Rust for better portability (especially for Windows and macOS) and easier maintenance.
+That's why I decided to take inspiration from the existing `sh`-based
+[icy/pacapt] to make a new CLI tool in Rust for better portability (especially
+for Windows and macOS) and easier maintenance.
 
 ## Supported Package Managers
 
-`pacaptr` currently supports the following package managers (in order of precedence):
+`pacaptr` currently supports the following package managers (in order of
+precedence):
 
 - Windows
   - [`scoop`](#for-scoop)
@@ -67,16 +74,20 @@ That's why I decided to take inspiration from the existing `sh`-based [icy/pacap
   - `emerge`
   - `xbps`
   - `zypper`
-- External: These are only available with the [`pacaptr --using <name>`](#--using---pm) syntax.
+- External: These are only available with the
+  [`pacaptr --using <name>`](#--using---pm) syntax.
   - `brew`
   - `conda`
   - [`pip`](#for-pip)/[`pip3`](#for-pip)
   - `pkcon`
   - `tlmgr`
 
-As for now, the precedence is still (unfortunately) hard-coded. For example, if both `scoop` and `choco` are installed, `scoop` will be the default. You can, however, edit the default package manager in your [config](#configuration).
+As for now, the precedence is still (unfortunately) hard-coded. For example, if
+both `scoop` and `choco` are installed, `scoop` will be the default. You can,
+however, edit the default package manager in your [config](#configuration).
 
-Please refer to the [compatibility table] for more details on which operations are supported.
+Please refer to the [compatibility table] for more details on which operations
+are supported.
 
 ## Installation
 
@@ -115,7 +126,8 @@ choco install pacaptr
 [![Cargo Version](https://img.shields.io/crates/v/pacaptr?style=flat-square)](https://crates.io/crates/pacaptr)
 [![Cargo Downloads](https://img.shields.io/crates/d/pacaptr?style=flat-square)](https://crates.io/crates/pacaptr)
 
-If you have installed [`cargo-binstall`], the fastest way of installing `pacaptr` via `cargo` is by running:
+If you have installed [`cargo-binstall`], the fastest way of installing
+`pacaptr` via `cargo` is by running:
 
 ```bash
 cargo binstall pacaptr
@@ -133,7 +145,8 @@ To build and install the `master` version from GitHub:
 cargo install pacaptr --git https://github.com/rami3l/pacaptr.git
 ```
 
-For those who are interested, it is also possible to build and install from your local repo:
+For those who are interested, it is also possible to build and install from your
+local repo:
 
 ```bash
 git clone https://github.com/rami3l/pacaptr.git && cd pacaptr
@@ -147,7 +160,8 @@ To uninstall:
 cargo uninstall pacaptr
 ```
 
-For `Alpine Linux` users, `cargo build` might not work. Please try the following instead:
+For `Alpine Linux` users, `cargo build` might not work. Please try the following
+instead:
 
 ```bash
 RUSTFLAGS="-C target-feature=-crt-static" cargo build
@@ -170,11 +184,15 @@ The config file path is defined with the following precedence:
 
 I decided not to trash user's `$HOME` without their permission, so:
 
-- If the user hasn't yet specified any path to look at, we will look for the config file in the default path.
+- If the user hasn't yet specified any path to look at, we will look for the
+  config file in the default path.
 
-- If the config file is not present anyway, a default one will be loaded with `Default::default`, and no files will be written.
+- If the config file is not present anyway, a default one will be loaded with
+  `Default::default`, and no files will be written.
 
-- Any config item can be overridden by the corresponding `PACAPTR_*` environment variable. For example, `PACAPTR_NEEDED=false` is prioritized over `needed = true` in `pacaptr.toml`.
+- Any config item can be overridden by the corresponding `PACAPTR_*` environment
+  variable. For example, `PACAPTR_NEEDED=false` is prioritized over
+  `needed = true` in `pacaptr.toml`.
 
 <details><summary>Example</summary>
 
@@ -199,7 +217,8 @@ default_pm = "choco"
 
 #### `--using`, `--pm`
 
-Use this flag to explicitly specify the underlying package manager to be invoked.
+Use this flag to explicitly specify the underlying package manager to be
+invoked.
 
 ```bash
 # Here we force the use of `choco`,
@@ -208,17 +227,21 @@ pacaptr --using choco -Su --dryrun
 # Canceled: choco upgrade all
 ```
 
-This can be useful when you are running Linux and you want to use `linuxbrew`, for example. In that case, you can `--using brew`.
+This can be useful when you are running Linux and you want to use `linuxbrew`,
+for example. In that case, you can `--using brew`.
 
 #### Automatic `sudo` invocation
 
-If you are not `root` and you wish to do something requiring `sudo`, `pacaptr` will do it for you by invoking `sudo -S`.
+If you are not `root` and you wish to do something requiring `sudo`, `pacaptr`
+will do it for you by invoking `sudo -S`.
 
-This feature is currently available for `apk`, `apt`, `dnf`, `emerge`, `pkcon`, `port`, `xbps` and `zypper`.
+This feature is currently available for `apk`, `apt`, `dnf`, `emerge`, `pkcon`,
+`port`, `xbps` and `zypper`.
 
 #### Extra flags support
 
-The flags after a `--` will be passed directly to the underlying package manager:
+The flags after a `--` will be passed directly to the underlying package
+manager:
 
 ```bash
 pacaptr -h
@@ -230,18 +253,21 @@ pacaptr -S curl docker --dryrun -- --proxy=localhost:1234
 # Canceled: foo install docker --proxy=localhost:1234
 ```
 
-Here `foo` is the name of your package manager.
-(The actual output is platform-specific, which largely depends on if `foo` can actually read the flags given.)
+Here `foo` is the name of your package manager. (The actual output is
+platform-specific, which largely depends on if `foo` can actually read the flags
+given.)
 
 #### `--dryrun`, `--dry-run`
 
-Use this flag to just print out the command to be executed
-(sometimes with a --dry-run flag to activate the package manager's dryrun option).
+Use this flag to just print out the command to be executed (sometimes with a
+--dry-run flag to activate the package manager's dryrun option).
 
-`Pending` means that the command execution has been blocked by a prompt; `Canceled` means it has been canceled in a dry run; `Running` means that it has started running.
+`Pending` means that the command execution has been blocked by a prompt;
+`Canceled` means it has been canceled in a dry run; `Running` means that it has
+started running.
 
-Some query commands might still be run, but anything "big" should have been stopped from running, e.g. installation.
-For instance:
+Some query commands might still be run, but anything "big" should have been
+stopped from running, e.g. installation. For instance:
 
 ```bash
 # Nothing will be installed,
@@ -264,9 +290,11 @@ pacaptr -Sc
 
 #### `--yes`, `--noconfirm`, `--no-confirm`
 
-Use this flag to trigger the corresponding flag of your package manager (if possible) in order to answer "yes" to every incoming question.
+Use this flag to trigger the corresponding flag of your package manager (if
+possible) in order to answer "yes" to every incoming question.
 
-This option is useful when you don't want to be asked during installation, for example, but it can also be dangerous if you don't know what you're doing!
+This option is useful when you don't want to be asked during installation, for
+example, but it can also be dangerous if you don't know what you're doing!
 
 #### `--nocache`, `--no-cache`
 
@@ -298,7 +326,11 @@ This option is useful when you want to reduce `Docker` image size, for example.
 
 #### For `scoop`
 
-- `pacaptr` launches a [`pwsh`](https://powershellexplained.com/2017-12-29-Powershell-what-is-pwsh/) subprocess to run `scoop`, or a `powershell` one if `pwsh` is not found in `$PATH`. Please make sure that you have set the right execution policy in the corresponding shell:
+- `pacaptr` launches a
+  [`pwsh`](https://powershellexplained.com/2017-12-29-Powershell-what-is-pwsh/)
+  subprocess to run `scoop`, or a `powershell` one if `pwsh` is not found in
+  `$PATH`. Please make sure that you have set the right execution policy in the
+  corresponding shell:
 
   ```pwsh
   Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
@@ -306,7 +338,8 @@ This option is useful when you want to reduce `Docker` image size, for example.
 
 #### For `choco`
 
-- Don't forget to run in an elevated shell! You can do this easily with tools like [gsudo].
+- Don't forget to run in an elevated shell! You can do this easily with tools
+  like [gsudo].
 
 #### For `pip`
 
@@ -314,10 +347,12 @@ This option is useful when you want to reduce `Docker` image size, for example.
 
 ### Feel Like Contributing?
 
-Sounds nice! Please let me take you to the [contributing guidelines](docs/CONTRIBUTING.md) :)
+Sounds nice! Please let me take you to the
+[contributing guidelines](docs/CONTRIBUTING.md) :)
 
 [`cargo-binstall`]: https://github.com/cargo-bins/cargo-binstall
-[compatibility table]: https://rami3l.github.io/pacaptr/pacaptr/#compatibility-table
+[compatibility table]:
+  https://rami3l.github.io/pacaptr/pacaptr/#compatibility-table
 [gsudo]: https://github.com/gerardog/gsudo
 [icy/pacapt]: https://github.com/icy/pacapt
 [pacman rosetta]: https://wiki.archlinux.org/index.php/Pacman/Rosetta
