@@ -62,7 +62,7 @@ jobs:
       - name: Build locked and run minor tests
         run: |
           cargo build --locked
-          cargo test --features=test --bin=pacaptr --test=codegen
+          cargo test --features=test --bin=pacaptr --test=codegen --test=completions
 
   choco-test:
     runs-on: windows-latest
