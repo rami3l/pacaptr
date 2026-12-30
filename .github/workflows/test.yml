@@ -44,15 +44,14 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy,rustfmt
-      - name: Setup `cargo-binstall` and `taplo`
+      - name: Setup `oxfmt`
         uses: taiki-e/install-action@v2
         with:
-          tool: taplo-cli
+          tool: oxfmt
       - name: Check TOML format
         if: ${{ contains(matrix.os, 'ubuntu') }}
         run: |
-          taplo fmt
-          git diff --exit-code
+          oxfmt check .
       - name: Check Rust format
         if: ${{ contains(matrix.os, 'ubuntu') }}
         run: |

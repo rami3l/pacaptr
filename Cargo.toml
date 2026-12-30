@@ -12,10 +12,10 @@ edition = "2024"
 [workspace.dependencies]
 itertools = "0.15.0"
 regex = { version = "1.12.3", default-features = false, features = [
-  "std",
-  "perf",
-  "unicode-case",
-  "unicode-perl",
+    "std",
+    "perf",
+    "unicode-case",
+    "unicode-perl",
 ] }
 
 # https://github.com/crate-ci/cargo-release/blob/master/docs/reference.md#configuration
@@ -78,16 +78,16 @@ copyright = "2020, Rami3L"
 maintainer = "Rami3L <rami3l@outlook.com>"
 # license-file = ["LICENSE", "4"]
 assets = [
-  [
-    "target/release/pacaptr",
-    "usr/bin/",
-    "755",
-  ],
-  [
-    "README.md",
-    "usr/share/doc/pacaptr/README",
-    "644",
-  ],
+    [
+        "target/release/pacaptr",
+        "usr/bin/",
+        "755",
+    ],
+    [
+        "README.md",
+        "usr/share/doc/pacaptr/README",
+        "644",
+    ],
 ]
 depends = "$auto"
 extended-description = "Pacman-like syntax wrapper for many package managers."
