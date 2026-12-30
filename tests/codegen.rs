@@ -236,24 +236,28 @@ use pacaptr::{
     print::{println, prompt},
 };
 
-use super::{Operations, Pacaptr};
+use super::Operations;
 
-impl Pacaptr {
-    /// Executes the job according to the flags received and the package manager
-    /// detected.
-    ///
-    /// # Errors
-    /// See [`Error`](pacaptr::error::Error) for a list of possible errors.
-    #[allow(trivial_numeric_casts)]
-    pub(super) async fn dispatch_from(&self, mut cfg: Config) -> Result<()> {
-        // Collect options as a `String`, eg. `-S -y -u => "Suy"`.
-        //
-        // In `Pm` we ensure the Pacman methods are all named with flags in
-        // ASCII order, eg. `Suy` instead of `Syu`. Then, in order to
-        // stay coherent with Rust coding style the method name should be
-        // `suy`.
-        let mut options = String::new();
-        match self.ops {
+/// Executes the job according to the flags received and the package manager
+/// detected.
+///
+/// # Errors
+/// See [`Error`](pacaptr::error::Error) for a list of possible errors.
+#[allow(trivial_numeric_casts)]
+pub(super) async fn dispatch_from(
+    ops: &Operations,
+    kws: Vec<&str>,
+    flags: Vec<&str>,
+    mut cfg: Config,
+) -> Result<()> {
+    // Collect options as a `String`, eg. `-S -y -u => "Suy"`.
+    //
+    // In `Pm` we ensure the Pacman methods are all named with flags in
+    // ASCII order, eg. `Suy` instead of `Syu`. Then, in order to
+    // stay coherent with Rust coding style the method name should be
+    // `suy`.
+    let mut options = String::new();
+    match *ops {
 "#,
     );
     for Op {
@@ -267,53 +271,46 @@ impl Pacaptr {
         let fields = dry_run.chars().chain(counted.chars()).format(", ");
         _ = writeln!(
             out,
-            r"            Operations::{op} {{ {fields}, .. }} => {{
-                options.push('{initial}');"
+            r"        Operations::{op} {{ {fields}, .. }} => {{
+            options.push('{initial}');"
         );
         for flag in dry_run.chars() {
-            _ = writeln!(out, "                if {flag} {{ cfg.dry_run = true; }}");
+            _ = writeln!(out, "            if {flag} {{ cfg.dry_run = true; }}");
         }
         for flag in counted.chars() {
             _ = writeln!(
                 out,
-                "                options.extend(iter::repeat_n({flag:?}, usize::from({flag})));"
+                "            options.extend(iter::repeat_n({flag:?}, usize::from({flag})));"
             );
         }
-        _ = writeln!(out, "            }}");
+        _ = writeln!(out, "        }}");
     }
     out.push_str(
-        r"        }
-        let options = String::from_iter(options.chars().sorted_unstable());
+        r"    }
+    let options = String::from_iter(options.chars().sorted_unstable());
 
-        // Ensure that the cursor is not hidden when `Ctrl-C` is used.
-        // See: https://github.com/console-rs/dialoguer/issues/77#issuecomment-669986406
-        if let Err(e) = ctrlc::set_handler(move || {
-            let term = console::Term::stdout();
-            _ = term.show_cursor();
-        }) {
-            println(&*prompt::INFO, e);
-        }
+    // Ensure that the cursor is not hidden when `Ctrl-C` is used.
+    // See: https://github.com/console-rs/dialoguer/issues/77#issuecomment-669986406
+    if let Err(e) = ctrlc::set_handler(move || {
+        let term = console::Term::stdout();
+        _ = term.show_cursor();
+    }) {
+        println(&*prompt::INFO, e);
+    }
 
-        let pm = BoxPm::from(cfg);
+    let pm = BoxPm::from(cfg);
 
-        let kws = self.keywords.iter().map(AsRef::as_ref).collect_vec();
-        let flags = self.extra_flags.iter().map(AsRef::as_ref).collect_vec();
-
-        // Call the method indicated by `options` on `pm`.
-        match options.to_lowercase().as_ref() {
+    // Call the method indicated by `options` on `pm`.
+    match options.to_lowercase().as_ref() {
 ",
     );
     for name in METHODS.into_iter().map(method_name) {
-        _ = writeln!(
-            out,
-            r#"            "{name}" => pm.{name}(&kws, &flags).await,"#
-        );
+        _ = writeln!(out, r#"        "{name}" => pm.{name}(&kws, &flags).await,"#);
     }
     out.push_str(
-        r#"            _ => Err(Error::ArgParseError {
-                msg: format!("invalid flag combination `-{options}`"),
-            }),
-        }
+        r#"        _ => Err(Error::ArgParseError {
+        msg: format!("invalid flag combination `-{options}`"),
+        }),
     }
 }
 "#,

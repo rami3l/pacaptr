@@ -174,6 +174,20 @@ cargo install cargo-deb
 cargo deb
 ```
 
+## Shell Completions
+
+Run `pacaptr completions <shell>` to generate a completion script for the given
+shell. Use `pacaptr completions --help` to see all supported shells.
+
+For example, to load completions in your current `bash` session, run:
+
+```bash
+source <(pacaptr completions bash)
+```
+
+For persistent completions, save the generated script and load it from your
+shell's corresponding startup script or completions directory.
+
 ## Configuration
 
 The config file path is defined with the following precedence:

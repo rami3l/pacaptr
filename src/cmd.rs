@@ -18,8 +18,12 @@
 
 mod imp;
 
-use clap::{self, ArgAction, Parser};
+use std::io;
+
+use clap::{self, ArgAction, CommandFactory, Parser, Subcommand};
+use clap_complete::{Generator, Shell};
 use figment::Figment;
+use itertools::Itertools as _;
 use pacaptr::{config::Config, error::Result};
 
 use crate::_built::GIT_VERSION;
@@ -41,7 +45,7 @@ fn version() -> &'static str {
 #[allow(clippy::struct_excessive_bools)]
 pub struct Pacaptr {
     #[command(subcommand)]
-    ops: Operations,
+    command: Subcmd,
 
     /// Specify the package manager to be invoked.
     #[arg(
@@ -88,8 +92,20 @@ pub struct Pacaptr {
     extra_flags: Vec<String>,
 }
 
+#[derive(Debug, Subcommand)]
+enum Subcmd {
+    #[command(flatten)]
+    Package(Operations),
+
+    /// Print shell completions to standard output.
+    Completions {
+        /// The shell to generate completions for.
+        shell: Shell,
+    },
+}
+
 // For details on operations, flags and flagcounters, see: https://www.archlinux.org/pacman/pacman.8.html
-#[derive(Debug, Parser)]
+#[derive(Debug, Subcommand)]
 #[command(about = clap::crate_description!())]
 enum Operations {
     /// Query the package database.
@@ -227,8 +243,7 @@ impl Pacaptr {
         }
     }
 
-    /// Runs [`dispatch_from`](Pacaptr::dispatch_from) with automatically
-    /// detected [`Config`].
+    /// Runs the [`Pacaptr`] CLI with automatically detected [`Config`].
     ///
     /// The [`Config`] precedence is defined in the following order:
     /// - CLI flags;
@@ -238,6 +253,16 @@ impl Pacaptr {
     /// # Errors
     /// See [`Error`](crate::error::Error) for a list of possible errors.
     pub async fn dispatch(&self) -> Result<()> {
+        let ops = match &self.command {
+            Subcmd::Package(ops) => ops,
+            Subcmd::Completions { shell } => {
+                return Self::write_completions(*shell, &mut io::stdout().lock());
+            }
+        };
+
+        let kws = self.keywords.iter().map(AsRef::as_ref).collect_vec();
+        let flags = self.extra_flags.iter().map(AsRef::as_ref).collect_vec();
+
         let cfg = self.cfg().join(
             smol::unblock(|| {
                 Figment::new()
@@ -248,7 +273,21 @@ impl Pacaptr {
             })
             .await?,
         );
-        self.dispatch_from(cfg).await
+        imp::dispatch_from(ops, kws, flags, cfg).await
+    }
+
+    fn write_completions(shell: Shell, out: &mut impl io::Write) -> Result<()> {
+        let mut cmd = Self::command()
+            .bin_name(clap::crate_name!())
+            // NOTE: We force `clap` to generate completions for pacman-style flag subcommands.
+            .mut_subcommands(|subcmd| {
+                let short = subcmd.get_short_flag().map(|short| format!("-{short}"));
+                let long = subcmd.get_long_flag().map(|long| format!("--{long}"));
+                subcmd.visible_aliases(short.into_iter().chain(long))
+            });
+        cmd.build();
+        shell.try_generate(&cmd, out)?;
+        Ok(())
     }
 }
 
@@ -268,72 +307,90 @@ mod tests {
         ..Config::default()
     });
 
-    #[apply(test!)]
-    #[should_panic(expected = "should run: suy")]
-    #[allow(clippy::semicolon_if_nothing_returned)]
-    async fn simple_syu() {
-        let opt = dbg!(Pacaptr::parse_from(["pacaptr", "-Syu"]));
-        let subcmd = &opt.ops;
+    struct DispatchInput<'i> {
+        ops: &'i Operations,
+        kws: Vec<&'i str>,
+        flags: Vec<&'i str>,
+    }
 
-        assert!(matches!(subcmd, &Operations::Sync{ u, y, .. } if y && u));
-        assert!(opt.keywords.is_empty());
+    impl<'i> DispatchInput<'i> {
+        fn new(matches: &'i Pacaptr) -> Self {
+            let ops = match &matches.command {
+                Subcmd::Package(ops) => ops,
+                Subcmd::Completions { .. } => panic!("expected a package operation"),
+            };
 
-        opt.dispatch_from(MOCK_CFG.clone()).await.unwrap();
+            let kws = matches.keywords.iter().map(AsRef::as_ref).collect_vec();
+            let flags = matches.extra_flags.iter().map(AsRef::as_ref).collect_vec();
+            Self { ops, kws, flags }
+        }
+
+        fn dispatch(self) -> impl Future<Output = Result<()>> {
+            imp::dispatch_from(self.ops, self.kws, self.flags, MOCK_CFG.clone())
+        }
     }
 
     #[apply(test!)]
     #[should_panic(expected = "should run: suy")]
-    #[allow(clippy::semicolon_if_nothing_returned)]
+    async fn simple_syu() {
+        let matches = dbg!(Pacaptr::parse_from(["pacaptr", "-Syu"]));
+        let input = DispatchInput::new(&matches);
+
+        assert!(matches!(input.ops, &Operations::Sync{ u, y, .. } if y && u));
+        assert_eq!(input.kws, [] as [&str; _]);
+
+        input.dispatch().await.unwrap();
+    }
+
+    #[apply(test!)]
+    #[should_panic(expected = "should run: suy")]
     async fn long_syu() {
-        let opt = dbg!(Pacaptr::parse_from([
+        let matches = dbg!(Pacaptr::parse_from([
             "pacaptr",
             "--sync",
             "--refresh",
             "--sysupgrade"
         ]));
-        let subcmd = &opt.ops;
+        let input = DispatchInput::new(&matches);
 
-        assert!(matches!(subcmd, &Operations::Sync { u, y, .. } if y && u));
-        assert!(opt.keywords.is_empty());
+        assert!(matches!(input.ops, &Operations::Sync{ u, y, .. } if y && u));
+        assert_eq!(input.kws, [] as [&str; _]);
 
-        opt.dispatch_from(MOCK_CFG.clone()).await.unwrap();
+        input.dispatch().await.unwrap();
     }
 
     #[apply(test!)]
     #[should_panic(expected = r#"should run: sw ["curl", "wget"]"#)]
-    #[allow(clippy::semicolon_if_nothing_returned)]
     async fn simple_sw() {
-        let opt = dbg!(Pacaptr::parse_from(["pacaptr", "-Sw", "curl", "wget"]));
-        let subcmd = &opt.ops;
+        let matches = dbg!(Pacaptr::parse_from(["pacaptr", "-Sw", "curl", "wget"]));
+        let input = DispatchInput::new(&matches);
 
-        assert!(matches!(subcmd, &Operations::Sync { w, .. } if w));
-        assert_eq!(opt.keywords, &["curl", "wget"]);
+        assert!(matches!(input.ops, &Operations::Sync{ w, .. } if w));
+        assert_eq!(input.kws, &["curl", "wget"]);
 
-        opt.dispatch_from(MOCK_CFG.clone()).await.unwrap();
+        input.dispatch().await.unwrap();
     }
 
     #[apply(test!)]
     #[should_panic(expected = r#"should run: s ["docker"]"#)]
-    #[allow(clippy::semicolon_if_nothing_returned)]
     async fn other_flags() {
-        let opt = dbg!(Pacaptr::parse_from([
+        let matches = dbg!(Pacaptr::parse_from([
             "pacaptr", "-S", "--dryrun", "--yes", "docker"
         ]));
-        let subcmd = &opt.ops;
+        let input = DispatchInput::new(&matches);
 
-        assert!(opt.dry_run);
-        assert!(opt.no_confirm);
-        assert!(matches!(subcmd, &Operations::Sync { .. }));
-        assert_eq!(opt.keywords, &["docker"]);
+        assert!(matches.dry_run);
+        assert!(matches.no_confirm);
+        assert!(matches!(input.ops, &Operations::Sync { .. }));
+        assert_eq!(input.kws, &["docker"]);
 
-        opt.dispatch_from(MOCK_CFG.clone()).await.unwrap();
+        input.dispatch().await.unwrap();
     }
 
     #[apply(test!)]
     #[should_panic(expected = r#"should run: s ["docker", "--proxy=localhost:1234"]"#)]
-    #[allow(clippy::semicolon_if_nothing_returned)]
     async fn extra_flags() {
-        let opt = dbg!(Pacaptr::parse_from([
+        let matches = dbg!(Pacaptr::parse_from([
             "pacaptr",
             "-S",
             "--yes",
@@ -341,21 +398,20 @@ mod tests {
             "--",
             "--proxy=localhost:1234"
         ]));
-        let subcmd = &opt.ops;
+        let input = DispatchInput::new(&matches);
 
-        assert!(opt.no_confirm);
-        assert!(matches!(subcmd, &Operations::Sync { .. }));
-        assert_eq!(opt.keywords, &["docker"]);
-        assert_eq!(opt.extra_flags, &["--proxy=localhost:1234"]);
+        assert!(matches.no_confirm);
+        assert!(matches!(input.ops, &Operations::Sync { .. }));
+        assert_eq!(input.kws, &["docker"]);
+        assert_eq!(input.flags, &["--proxy=localhost:1234"]);
 
-        opt.dispatch_from(MOCK_CFG.clone()).await.unwrap();
+        input.dispatch().await.unwrap();
     }
 
     #[apply(test!)]
     #[should_panic(expected = r#"should run: si ["docker", "--proxy=localhost:1234"]"#)]
-    #[allow(clippy::semicolon_if_nothing_returned)]
     async fn using() {
-        let opt = dbg!(Pacaptr::parse_from([
+        let matches = dbg!(Pacaptr::parse_from([
             "pacaptr",
             "--pm",
             "mockpm",
@@ -365,13 +421,13 @@ mod tests {
             "--",
             "--proxy=localhost:1234"
         ]));
-        let subcmd = &opt.ops;
+        let input = DispatchInput::new(&matches);
 
-        assert!(opt.no_confirm);
-        assert!(matches!(subcmd, &Operations::Sync { i, .. } if i == 1));
-        assert_eq!(opt.keywords, &["docker"]);
-        assert_eq!(opt.extra_flags, &["--proxy=localhost:1234"]);
+        assert!(matches.no_confirm);
+        assert!(matches!(input.ops, &Operations::Sync { i, .. } if i == 1));
+        assert_eq!(input.kws, &["docker"]);
+        assert_eq!(input.flags, &["--proxy=localhost:1234"]);
 
-        opt.dispatch_from(MOCK_CFG.clone()).await.unwrap();
+        input.dispatch().await.unwrap();
     }
 }
