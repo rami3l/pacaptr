@@ -59,6 +59,10 @@ jobs:
       - name: Lint Rust
         run: |
           cargo clippy --all-targets --all-features
+      - name: Build locked and run minor tests
+        run: |
+          cargo build --locked
+          cargo test --features=test --bin=pacaptr --test=codegen
 
   choco-test:
     runs-on: windows-latest
@@ -69,15 +73,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-      - name: Build and run tests
+      - name: Run tests
         shell: bash
         env:
           CARGO_BUILD_TARGET: x86_64-pc-windows-msvc
         run: |
-          cargo build --locked
-          cargo test --features=test tests
-          cargo test --features=test choco -- --test-threads=1
-          cargo test --features=test choco -- --ignored --test-threads=1
+          cargo test --features=test --test=choco -- --test-threads=1
+          cargo test --features=test --test=choco -- --ignored --test-threads=1
 
   scoop-winget-test:
     runs-on: windows-latest
@@ -108,19 +110,13 @@ jobs:
         run: |
           Get-Command winget
           winget --info
-      - name: Build and run tests
+      - name: Run tests
         shell: bash
         env:
           CARGO_BUILD_TARGET: x86_64-pc-windows-msvc
         run: |
-          cargo build --locked
-          cargo test --features=test tests
-
-          cargo test --features=test scoop
-          cargo test --features=test winget
-
-          cargo test --features=test scoop -- --ignored
-          cargo test --features=test winget -- --ignored
+          cargo test --features=test --test=scoop --test=winget
+          cargo test --features=test --test=scoop --test=winget -- --ignored
 
   brew-test:
     runs-on: macos-latest
@@ -133,14 +129,12 @@ jobs:
           targets: aarch64-apple-darwin
       - name: Upgrade Homebrew
         run: brew update
-      - name: Build and run tests
+      - name: Run tests
         env:
           CARGO_BUILD_TARGET: aarch64-apple-darwin
         run: |
-          cargo build --locked
-          cargo test --features=test tests
-          cargo test --features=test brew
-          cargo test --features=test brew -- --ignored
+          cargo test --features=test --test=brew
+          cargo test --features=test --test=brew -- --ignored
 
   port-test:
     runs-on: macos-latest
@@ -158,14 +152,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin
-      - name: Build and run tests
+      - name: Run tests
         env:
           CARGO_BUILD_TARGET: aarch64-apple-darwin
         run: |
-          cargo build --locked
-          cargo test --features=test tests
-          cargo test --features=test port
-          cargo test --features=test port -- --ignored
+          cargo test --features=test --test=port
+          cargo test --features=test --test=port -- --ignored
 
   apt-test:
     runs-on: ubuntu-latest
@@ -176,12 +168,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
-      - name: Build and run tests
+      - name: Run tests
         env:
           CARGO_BUILD_TARGET: x86_64-unknown-linux-musl
         run: |
-          cargo build --locked
-          cargo test --features=test tests
           cargo test --features=test apt
           cargo test --features=test apt -- --ignored
 
@@ -198,14 +188,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
-      - name: Build and run tests
+      - name: Run tests
         env:
           CARGO_BUILD_TARGET: x86_64-unknown-linux-musl
         run: |
-          cargo build --locked
-          cargo test --features=test tests
-          cargo test --features=test dnf
-          cargo test --features=test dnf -- --ignored
+          cargo test --features=test --test=dnf
+          cargo test --features=test --test=dnf -- --ignored
 
   emerge-test:
     runs-on: ubuntu-latest
@@ -223,14 +211,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
-      - name: Build and run tests
+      - name: Run tests
         env:
           CARGO_BUILD_TARGET: x86_64-unknown-linux-musl
         run: |
-          cargo build --locked
-          cargo test --features=test tests
-          cargo test --features=test emerge
-          cargo test --features=test emerge -- --ignored
+          cargo test --features=test --test=emerge
+          cargo test --features=test --test=emerge -- --ignored
 
   xbps-test:
     runs-on: ubuntu-latest
@@ -247,14 +233,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
-      - name: Build and run tests
+      - name: Run tests
         env:
           CARGO_BUILD_TARGET: x86_64-unknown-linux-musl
         run: |
-          cargo build --locked
-          cargo test --features=test tests
-          cargo test --features=test xbps
-          cargo test --features=test xbps -- --ignored
+          cargo test --features=test --test=xbps
+          cargo test --features=test --test=xbps -- --ignored
 
   zypper-test:
     runs-on: ubuntu-latest
@@ -269,14 +253,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
-      - name: Build and run tests
+      - name: Run tests
         env:
           CARGO_BUILD_TARGET: x86_64-unknown-linux-musl
         run: |
-          cargo build --locked
-          cargo test --features=test tests
-          cargo test --features=test zypper -- --test-threads=1
-          cargo test --features=test zypper -- --ignored --test-threads=1
+          cargo test --features=test --test=zypper -- --test-threads=1
+          cargo test --features=test --test=zypper -- --ignored --test-threads=1
 
   apk-test:
     runs-on: ubuntu-latest
@@ -292,15 +274,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
-      - name: Build and run tests
+      - name: Run tests
         env:
           RUSTFLAGS: "-C target-feature=-crt-static"
           CARGO_BUILD_TARGET: x86_64-unknown-linux-musl
         run: |
-          cargo build --locked
-          cargo test --features=test tests
-          cargo test --features=test apk
-          cargo test --features=test apk -- --ignored
+          cargo test --features=test --test=apk
+          cargo test --features=test --test=apk -- --ignored
 
   pip-conda-test:
     runs-on: ubuntu-latest
@@ -315,17 +295,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
-      - name: Build and run tests
+      - name: Run tests
         env:
           CARGO_BUILD_TARGET: x86_64-unknown-linux-musl
         run: |
-          cargo build --locked
-
-          cargo test --features=test pip
-          cargo test --features=test conda
-
-          cargo test --features=test pip -- --ignored
-          cargo test --features=test conda -- --ignored
+          cargo test --features=test --test=pip --test=conda
+          cargo test --features=test --test=pip --test=conda -- --ignored
 
   pkcon-test:
     runs-on: ubuntu-24.04
@@ -340,13 +315,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
-      - name: Build and run tests
+      - name: Run tests
         env:
           CARGO_BUILD_TARGET: x86_64-unknown-linux-musl
         run: |
-          cargo build --locked
-          cargo test --features=test pkcon
-          cargo test --features=test pkcon -- --ignored
+          cargo test --features=test --test=pkcon
+          cargo test --features=test --test=pkcon -- --ignored
 
   # https://github.com/PyO3/pyo3/blob/42601f3af94242b017402b763a495798a92da8f8/.github/workflows/ci.yml#L452-L472
   conclusion:
