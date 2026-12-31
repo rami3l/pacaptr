@@ -23,7 +23,6 @@ use std::io;
 use clap::{self, ArgAction, CommandFactory, Parser, Subcommand};
 use clap_complete::{Generator, Shell};
 use figment::Figment;
-use itertools::Itertools as _;
 use pacaptr::{config::Config, error::Result};
 
 use crate::_built::GIT_VERSION;
@@ -260,9 +259,6 @@ impl Pacaptr {
             }
         };
 
-        let kws = self.keywords.iter().map(AsRef::as_ref).collect_vec();
-        let flags = self.extra_flags.iter().map(AsRef::as_ref).collect_vec();
-
         let cfg = self.cfg().join(
             smol::unblock(|| {
                 Figment::new()
@@ -273,7 +269,7 @@ impl Pacaptr {
             })
             .await?,
         );
-        imp::dispatch_from(ops, kws, flags, cfg).await
+        ops.dispatcher(self).run(cfg).await
     }
 
     fn write_completions(shell: Shell, out: &mut impl io::Write) -> Result<()> {
@@ -288,6 +284,22 @@ impl Pacaptr {
         cmd.build();
         shell.try_generate(&cmd, out)?;
         Ok(())
+    }
+}
+
+struct OperationDispatcher<'a> {
+    ops: &'a Operations,
+    kws: Vec<&'a str>,
+    flags: Vec<&'a str>,
+}
+
+impl Operations {
+    fn dispatcher<'a>(&'a self, matches: &'a Pacaptr) -> OperationDispatcher<'a> {
+        OperationDispatcher {
+            ops: self,
+            kws: matches.keywords.iter().map(AsRef::as_ref).collect(),
+            flags: matches.extra_flags.iter().map(AsRef::as_ref).collect(),
+        }
     }
 }
 
@@ -307,26 +319,17 @@ mod tests {
         ..Config::default()
     });
 
-    struct DispatchInput<'i> {
-        ops: &'i Operations,
-        kws: Vec<&'i str>,
-        flags: Vec<&'i str>,
-    }
-
-    impl<'i> DispatchInput<'i> {
-        fn new(matches: &'i Pacaptr) -> Self {
-            let ops = match &matches.command {
+    impl<'a> OperationDispatcher<'a> {
+        fn new(matches: &'a Pacaptr) -> Self {
+            match &matches.command {
                 Subcmd::Package(ops) => ops,
                 Subcmd::Completions { .. } => panic!("expected a package operation"),
-            };
-
-            let kws = matches.keywords.iter().map(AsRef::as_ref).collect_vec();
-            let flags = matches.extra_flags.iter().map(AsRef::as_ref).collect_vec();
-            Self { ops, kws, flags }
+            }
+            .dispatcher(matches)
         }
 
-        fn dispatch(self) -> impl Future<Output = Result<()>> {
-            imp::dispatch_from(self.ops, self.kws, self.flags, MOCK_CFG.clone())
+        fn run_mock(&self) -> impl Future<Output = Result<()>> {
+            self.run(MOCK_CFG.clone())
         }
     }
 
@@ -334,12 +337,12 @@ mod tests {
     #[should_panic(expected = "should run: suy")]
     async fn simple_syu() {
         let matches = dbg!(Pacaptr::parse_from(["pacaptr", "-Syu"]));
-        let input = DispatchInput::new(&matches);
+        let input = OperationDispatcher::new(&matches);
 
         assert!(matches!(input.ops, &Operations::Sync{ u, y, .. } if y && u));
         assert_eq!(input.kws, [] as [&str; _]);
 
-        input.dispatch().await.unwrap();
+        input.run_mock().await.unwrap();
     }
 
     #[apply(test!)]
@@ -351,24 +354,24 @@ mod tests {
             "--refresh",
             "--sysupgrade"
         ]));
-        let input = DispatchInput::new(&matches);
+        let input = OperationDispatcher::new(&matches);
 
         assert!(matches!(input.ops, &Operations::Sync{ u, y, .. } if y && u));
         assert_eq!(input.kws, [] as [&str; _]);
 
-        input.dispatch().await.unwrap();
+        input.run_mock().await.unwrap();
     }
 
     #[apply(test!)]
     #[should_panic(expected = r#"should run: sw ["curl", "wget"]"#)]
     async fn simple_sw() {
         let matches = dbg!(Pacaptr::parse_from(["pacaptr", "-Sw", "curl", "wget"]));
-        let input = DispatchInput::new(&matches);
+        let input = OperationDispatcher::new(&matches);
 
         assert!(matches!(input.ops, &Operations::Sync{ w, .. } if w));
         assert_eq!(input.kws, &["curl", "wget"]);
 
-        input.dispatch().await.unwrap();
+        input.run_mock().await.unwrap();
     }
 
     #[apply(test!)]
@@ -377,14 +380,14 @@ mod tests {
         let matches = dbg!(Pacaptr::parse_from([
             "pacaptr", "-S", "--dryrun", "--yes", "docker"
         ]));
-        let input = DispatchInput::new(&matches);
+        let input = OperationDispatcher::new(&matches);
 
         assert!(matches.dry_run);
         assert!(matches.no_confirm);
         assert!(matches!(input.ops, &Operations::Sync { .. }));
         assert_eq!(input.kws, &["docker"]);
 
-        input.dispatch().await.unwrap();
+        input.run_mock().await.unwrap();
     }
 
     #[apply(test!)]
@@ -398,14 +401,14 @@ mod tests {
             "--",
             "--proxy=localhost:1234"
         ]));
-        let input = DispatchInput::new(&matches);
+        let input = OperationDispatcher::new(&matches);
 
         assert!(matches.no_confirm);
         assert!(matches!(input.ops, &Operations::Sync { .. }));
         assert_eq!(input.kws, &["docker"]);
         assert_eq!(input.flags, &["--proxy=localhost:1234"]);
 
-        input.dispatch().await.unwrap();
+        input.run_mock().await.unwrap();
     }
 
     #[apply(test!)]
@@ -421,13 +424,13 @@ mod tests {
             "--",
             "--proxy=localhost:1234"
         ]));
-        let input = DispatchInput::new(&matches);
+        let input = OperationDispatcher::new(&matches);
 
         assert!(matches.no_confirm);
         assert!(matches!(input.ops, &Operations::Sync { i, .. } if i == 1));
         assert_eq!(input.kws, &["docker"]);
         assert_eq!(input.flags, &["--proxy=localhost:1234"]);
 
-        input.dispatch().await.unwrap();
+        input.run_mock().await.unwrap();
     }
 }
